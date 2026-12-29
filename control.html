@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Animatronic Rig Control</title>
+<style>
+  :root{
+    --bg: #0e1210;
+    --panel: #161c19;
+    --line: #2a332e;
+    --text: #d8e2dc;
+    --dim: #7d8f86;
+    --accent: #6de08a;
+    --accent-dim: #2f5a3e;
+    --track: #232b27;
+    --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+    --sans: "IBM Plex Sans", "Segoe UI", sans-serif;
+  }
+  *{ box-sizing: border-box; }
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 15% 0%, #16211b 0%, transparent 45%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height:100vh;
+    padding: 28px 20px 60px;
+  }
+  .wrap{ max-width: 1040px; margin: 0 auto; }
+
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    flex-wrap:wrap;
+    gap:16px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:16px;
+    margin-bottom:24px;
+  }
+  .eyebrow{
+    font-family: var(--mono);
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color: var(--accent);
+    margin:0 0 6px;
+  }
+  h1{ margin:0; font-size: 26px; font-weight:600; letter-spacing:-.01em; }
+  #connBtn{
+    font-family: var(--mono);
+    font-size:13px;
+    background: transparent;
+    color: var(--accent);
+    border:1px solid var(--accent-dim);
+    padding:10px 18px;
+    border-radius:3px;
+    cursor:pointer;
+    transition: background .15s, color .15s;
+  }
+  #connBtn:hover{ background: var(--accent-dim); }
+  #connBtn.live{ background: var(--accent); color:#08130c; border-color: var(--accent); }
+  #status{ font-family: var(--mono); font-size:11px; color: var(--dim); margin-top:6px; }
+  #status.live{ color: var(--accent); }
+  #gpStatus{ font-family: var(--mono); font-size:11px; color: var(--dim); margin-top:2px; }
+  #gpStatus.live{ color: var(--accent); }
+
+  .grid{ display:grid; grid-template-columns: 1fr 1.3fr; gap: 28px; align-items:start; }
+  @media (max-width: 820px){ .grid{ grid-template-columns: 1fr; } }
+
+  .stage{
+    background: var(--panel);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding: 24px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap: 14px;
+    position: sticky;
+    top: 20px;
+  }
+  .stage-label{ font-family: var(--mono); font-size:11px; color: var(--dim); letter-spacing:.08em; text-transform:uppercase; }
+
+  .panel{ background: var(--panel); border:1px solid var(--line); border-radius:6px; padding: 6px 20px 16px; }
+  .row{ padding: 16px 0; border-bottom:1px solid var(--line); }
+  .row:last-child{ border-bottom:none; }
+  .row-head{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; }
+  .chan{ font-family: var(--mono); color: var(--dim); font-size:11px; margin-right:8px; }
+  .lbl{ font-size:14px; }
+  .val{ font-family: var(--mono); font-size:13px; color: var(--accent); }
+
+  input[type=range]{
+    -webkit-appearance:none; width:100%; height:4px; border-radius:2px; background: var(--track); outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:16px; height:16px; border-radius:50%;
+    background: var(--accent); border: 3px solid #08130c; cursor:pointer; margin-top:-6px;
+  }
+  input[type=range]::-moz-range-thumb{ width:14px; height:14px; border-radius:50%; background: var(--accent); border: 3px solid #08130c; cursor:pointer; }
+  input[type=range]::-moz-range-track{ height:4px; background: var(--track); border-radius:2px; }
+  input[type=range]:disabled::-webkit-slider-thumb{ background: var(--dim); }
+
+  .calib{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr) auto;
+    gap:8px;
+    margin-top:12px;
+  }
+  .invert-field{
+    grid-column: 1 / -1;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    margin-top:4px;
+    font-family: var(--mono);
+    font-size:11px;
+    color: var(--dim);
+    cursor:pointer;
+  }
+  .invert-field input{ cursor:pointer; }
+  .calib label{
+    font-family: var(--mono);
+    font-size:10px;
+    color: var(--dim);
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    display:block;
+    margin-bottom:4px;
+  }
+  .calib input[type=number]{
+    width:100%;
+    background: #0a0d0b;
+    border:1px solid var(--line);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size:12px;
+    padding:6px 6px;
+    border-radius:3px;
+  }
+  .calib input[type=number]:focus{ outline:none; border-color: var(--accent-dim); }
+  .set-def-btn{
+    align-self:end;
+    font-family: var(--mono);
+    font-size:11px;
+    background:transparent;
+    color: var(--dim);
+    border:1px solid var(--line);
+    border-radius:3px;
+    padding:6px 8px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .set-def-btn:hover{ color: var(--accent); border-color: var(--accent-dim); }
+
+  .blink-field{
+    margin-top:12px;
+    padding-top:10px;
+    border-top:1px dashed var(--line);
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .blink-field label{
+    font-family: var(--mono);
+    font-size:10px;
+    color: var(--dim);
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .blink-field input{
+    width:64px;
+    background:#0a0d0b;
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family: var(--mono);
+    font-size:12px;
+    padding:5px 6px;
+    border-radius:3px;
+  }
+  .blink-hint{
+    font-size:11px;
+    color: var(--dim);
+  }
+
+  .sub-parts{
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--line);
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .sub-part{
+    display:grid;
+    grid-template-columns: 20px 1fr 70px 70px 90px 40px;
+    align-items:center;
+    gap:8px;
+  }
+  .sub-label{ font-size:12px; color: var(--dim); }
+  .sub-field{
+    font-family: var(--mono);
+    font-size:10px;
+    color: var(--dim);
+    text-transform:uppercase;
+    letter-spacing:.05em;
+  }
+  .sub-field input{
+    display:block;
+    width:100%;
+    margin-top:3px;
+    background:#0a0d0b;
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family: var(--mono);
+    font-size:12px;
+    padding:5px 6px;
+    border-radius:3px;
+  }
+  .sub-invert{
+    font-family: var(--mono);
+    font-size:11px;
+    color: var(--dim);
+    display:flex;
+    align-items:center;
+    gap:5px;
+    white-space:nowrap;
+  }
+  .sub-out{
+    font-family: var(--mono);
+    font-size:11px;
+    color: var(--accent);
+    text-align:right;
+  }
+  @media (max-width: 620px){
+    .sub-part{ grid-template-columns: 1fr 1fr; }
+    .sub-part .chan{ display:none; }
+  }
+
+  .actions{ display:flex; gap:10px; margin-top:18px; flex-wrap:wrap; }
+  .ghost-btn{
+    font-family: var(--mono); font-size:12px; background:transparent; color: var(--text);
+    border:1px solid var(--line); padding:9px 14px; border-radius:3px; cursor:pointer; flex:1; min-width:140px;
+  }
+  .ghost-btn:hover{ border-color: var(--dim); }
+
+  .log{
+    font-family: var(--mono); font-size:11px; color: var(--dim);
+    background:#0a0d0b; border:1px solid var(--line); border-radius:6px;
+    padding:12px 14px; height:110px; overflow-y:auto; margin-top:20px; white-space:pre-wrap;
+  }
+  fieldset{ border:none; padding:0; margin:0; }
+  fieldset:disabled input{ cursor:not-allowed; }
+  #importFile{ display:none; }
+  #recImportFile{ display:none; }
+
+  .rec-list{ display:flex; flex-direction:column; gap:10px; }
+  .rec-row{
+    display:grid;
+    grid-template-columns: 1fr auto auto auto;
+    align-items:center;
+    gap:10px;
+    padding:10px 0;
+    border-bottom:1px solid var(--line);
+  }
+  .rec-row:last-child{ border-bottom:none; }
+  .rec-name{
+    background:#0a0d0b;
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family: var(--sans);
+    font-size:13px;
+    padding:6px 8px;
+    border-radius:3px;
+    width:100%;
+  }
+  .rec-meta{
+    font-family: var(--mono);
+    font-size:11px;
+    color: var(--dim);
+    white-space:nowrap;
+  }
+  .rec-play-btn, .rec-del-btn{
+    font-family: var(--mono);
+    font-size:12px;
+    background:transparent;
+    border:1px solid var(--line);
+    color: var(--text);
+    padding:7px 12px;
+    border-radius:3px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .rec-play-btn:hover{ border-color: var(--accent-dim); color: var(--accent); }
+  .rec-play-btn.playing{ background: var(--accent); color:#08130c; border-color: var(--accent); }
+  .rec-del-btn:hover{ border-color:#7a3a3a; color:#e08a8a; }
+  #recordBtn.live{ background:#7a3a3a; color:#fff; border-color:#7a3a3a; }
+  #eyeLedBtn.live{ background: var(--accent); color:#08130c; border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <p class="eyebrow">Rig / 13-channel</p>
+      <h1>Animatronic Face Control</h1>
+      <p id="status">not connected</p>
+      <p id="gpStatus">gamepad: none detected</p>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:8px; align-items:flex-end;">
+      <button id="connBtn">Connect Arduino</button>
+      <button id="gpDebugBtn" class="ghost-btn" style="flex:none; min-width:0; padding:8px 14px; font-size:11px;">Debug gamepad</button>
+    </div>
+  </header>
+
+  <div id="gpDebugPanel" class="log" style="display:none; margin-bottom:20px;">press buttons/sticks on the controller - live readings appear here</div>
+
+  <div class="grid">
+
+    <div class="stage">
+      <p class="stage-label">Live preview</p>
+      <svg id="face" viewBox="0 0 300 230" width="100%" style="max-width:340px">
+        <ellipse cx="95" cy="90" rx="62" ry="52" fill="#0a0d0b" stroke="#2a332e"/>
+        <ellipse cx="205" cy="90" rx="62" ry="52" fill="#0a0d0b" stroke="#2a332e"/>
+        <g id="eyeGroup">
+          <circle id="eyeL" cx="95" cy="90" r="30" fill="#151b18" stroke="#3a4640"/>
+          <circle id="eyeR" cx="205" cy="90" r="30" fill="#151b18" stroke="#3a4640"/>
+          <circle id="irisL" cx="95" cy="90" r="13" fill="#6de08a"/>
+          <circle id="irisR" cx="205" cy="90" r="13" fill="#6de08a"/>
+        </g>
+        <clipPath id="clipL"><ellipse cx="95" cy="90" rx="30" ry="30"/></clipPath>
+        <clipPath id="clipR"><ellipse cx="205" cy="90" rx="30" ry="30"/></clipPath>
+        <rect id="lidLTop" x="65" y="60" width="60" height="30" fill="#0e1210" clip-path="url(#clipL)"/>
+        <rect id="lidLBot" x="65" y="90" width="60" height="30" fill="#0e1210" clip-path="url(#clipL)"/>
+        <rect id="lidRTop" x="175" y="60" width="60" height="30" fill="#0e1210" clip-path="url(#clipR)"/>
+        <rect id="lidRBot" x="175" y="90" width="60" height="30" fill="#0e1210" clip-path="url(#clipR)"/>
+
+        <!-- eyebrows -->
+        <rect id="browL" x="62" y="24" width="66" height="9" rx="4" fill="#3a4640"/>
+        <rect id="browR" x="172" y="24" width="66" height="9" rx="4" fill="#3a4640"/>
+
+        <!-- mouth / jaw / tongue -->
+        <rect x="110" y="168" width="80" height="14" rx="6" fill="#0a0d0b" stroke="#2a332e"/>
+        <clipPath id="mouthClip"><rect x="110" y="168" width="80" height="14" rx="6"/></clipPath>
+        <g clip-path="url(#mouthClip)">
+          <ellipse id="tongue" cx="150" cy="172" rx="16" ry="7" fill="#c96a6a"/>
+        </g>
+        <rect id="jawLower" x="112" y="180" width="76" height="10" rx="4" fill="#151b18" stroke="#3a4640"/>
+      </svg>
+      <p class="stage-label">approximate only &mdash; tune against the real rig</p>
+
+      <div class="actions" style="width:100%; margin-top:8px;">
+        <button class="ghost-btn" id="exportBtn">Export calibration</button>
+        <button class="ghost-btn" id="importBtn">Import calibration</button>
+        <input type="file" id="importFile" accept="application/json">
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <fieldset id="controls">
+          <!-- rows injected by JS -->
+        </fieldset>
+        <div class="actions">
+          <button class="ghost-btn" id="centerBtn" disabled>Reset all to default</button>
+          <button class="ghost-btn" id="blinkBtn" disabled>Blink</button>
+          <button class="ghost-btn" id="eyeLedBtn">Eyes: OFF</button>
+        </div>
+      </div>
+
+      <div class="log" id="log">waiting for connection...</div>
+    </div>
+
+  </div>
+
+  <div class="panel" style="margin-top:24px;">
+    <div class="row-head" style="margin-bottom:14px;">
+      <span class="lbl" style="font-size:16px;">Recordings</span>
+      <span id="recTimer" class="val" style="display:none;">0:00</span>
+    </div>
+    <div class="actions" style="margin-top:0;">
+      <button class="ghost-btn" id="recordBtn" style="border-color:#7a3a3a;">&#9679; Record</button>
+      <button class="ghost-btn" id="recExportBtn">Export recordings</button>
+      <button class="ghost-btn" id="recImportBtn">Import recordings</button>
+      <input type="file" id="recImportFile" accept="application/json">
+    </div>
+    <div id="recList" class="rec-list">
+      <p class="stage-label" style="margin:14px 0 0;">no recordings yet - hit Record, do some movements, then Record again to stop and save</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---- Channel config ---------------------------------------------------
+// min/def/max are in degrees and fully editable in the UI below;
+// these are just the starting values shown on first load.
+const CHANNELS = [
+  { ch: 0, label: "Eyes Up / Down",       min: 0, def: 90, max: 180 },
+  { ch: 1, label: "Eyes Left / Right",    min: 0, def: 90, max: 180 },
+  // blinkFrac: where "closed" sits between min (0) and max (1) for this
+  // channel, used only to seed the initial value of the editable "Blink
+  // angle" field below - after that the field is the source of truth.
+  { ch: 2, label: "Left Bottom Eyelid",   min: 0, def: 90, max: 180, blinkFrac: 0.15 },
+  { ch: 3, label: "Left Top Eyelid",      min: 0, def: 90, max: 180, blinkFrac: 0.85 },
+  { ch: 4, label: "Right Bottom Eyelid",  min: 0, def: 90, max: 180, blinkFrac: 0.15 },
+  { ch: 5, label: "Right Top Eyelid",     min: 0, def: 90, max: 180, blinkFrac: 0.85 },
+];
+
+// Independent eyebrow channels - plain single-servo rows.
+const EYEBROW_CHANNELS = [
+  { ch: 6, label: "Left Eyebrow",  min: 0, def: 90, max: 180 },
+  { ch: 7, label: "Right Eyebrow", min: 0, def: 90, max: 180 },
+];
+
+// Channels 8/9 (left/right jaw) move together from a single slider.
+// Each physical channel keeps its own min/max and an "invert" flag, since
+// mirrored jaw servos usually need to travel in opposite PWM directions
+// to open/close together. Adjust the invert checkboxes during calibration
+// until moving the master slider closes/opens both sides correctly.
+const JAW_GROUP = {
+  label: "Jaw (linked)",
+  min: 0, def: 90, max: 180,
+  parts: [
+    { ch: 8, label: "Left Jaw",  min: 0, max: 180, invert: false },
+    { ch: 9, label: "Right Jaw", min: 0, max: 180, invert: true },
+  ],
+};
+
+// Independent tongue channels - plain single-servo rows like the eyes/lids.
+const TONGUE_CHANNELS = [
+  { ch: 10, label: "Tongue Extension",   min: 0, def: 90, max: 180 },
+  { ch: 11, label: "Tongue Up / Down",   min: 0, def: 90, max: 180 },
+  { ch: 12, label: "Tongue Left / Right", min: 0, def: 90, max: 180 },
+];
+
+const controlsEl = document.getElementById('controls');
+
+function buildSingleRow(c){
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.dataset.ch = c.ch;
+
+  const hasBlink = typeof c.blinkFrac === 'number';
+  const blinkAngle = hasBlink ? Math.round(c.min + (c.max - c.min) * c.blinkFrac) : null;
+  const blinkHtml = hasBlink ? `
+    <div class="blink-field">
+      <label>Blink angle<input type="number" class="blink-in" min="0" max="180" value="${blinkAngle}"></label>
+      <span class="blink-hint">used by the Blink button and the gamepad's blink trigger</span>
+    </div>
+  ` : '';
+
+  row.innerHTML = `
+    <div class="row-head">
+      <span class="lbl"><span class="chan">${c.ch}</span>${c.label}</span>
+      <span class="val">${c.def}&deg;</span>
+    </div>
+    <input type="range" min="${c.min}" max="${c.max}" value="${c.def}">
+    <div class="calib">
+      <div>
+        <label>Min</label>
+        <input type="number" class="min-in" min="0" max="180" value="${c.min}">
+      </div>
+      <div>
+        <label>Default</label>
+        <input type="number" class="def-in" min="0" max="180" value="${c.def}">
+      </div>
+      <div>
+        <label>Max</label>
+        <input type="number" class="max-in" min="0" max="180" value="${c.max}">
+      </div>
+      <button class="set-def-btn" title="Save the slider's current position as this channel's default">Set as default</button>
+      <label class="invert-field" title="Check this if the servo is mounted mirrored, so the slider keeps meaning the same thing but the command sent to this one servo is flipped">
+        <input type="checkbox" class="invert-in"> Invert
+      </label>
+    </div>
+    ${blinkHtml}
+  `;
+  controlsEl.appendChild(row);
+}
+
+function buildGroupRow(g){
+  const row = document.createElement('div');
+  row.className = 'row group-row';
+  row.dataset.group = 'jaw';
+  const partsHtml = g.parts.map(p => `
+    <div class="sub-part" data-ch="${p.ch}">
+      <span class="chan">${p.ch}</span>
+      <span class="sub-label">${p.label}</span>
+      <label class="sub-field">Min<input type="number" class="p-min" min="0" max="180" value="${p.min}"></label>
+      <label class="sub-field">Max<input type="number" class="p-max" min="0" max="180" value="${p.max}"></label>
+      <label class="sub-invert"><input type="checkbox" class="p-invert" ${p.invert ? 'checked' : ''}> Invert</label>
+      <span class="sub-out">${p.invert ? g.max : g.min}&deg;</span>
+    </div>
+  `).join('');
+  row.innerHTML = `
+    <div class="row-head">
+      <span class="lbl">${g.label}</span>
+      <span class="val">${g.def}&deg;</span>
+    </div>
+    <input type="range" min="${g.min}" max="${g.max}" value="${g.def}">
+    <div class="calib">
+      <div>
+        <label>Min</label>
+        <input type="number" class="min-in" min="0" max="180" value="${g.min}">
+      </div>
+      <div>
+        <label>Default</label>
+        <input type="number" class="def-in" min="0" max="180" value="${g.def}">
+      </div>
+      <div>
+        <label>Max</label>
+        <input type="number" class="max-in" min="0" max="180" value="${g.max}">
+      </div>
+      <button class="set-def-btn" title="Save the slider's current position as this group's default">Set as default</button>
+    </div>
+    <div class="sub-parts">${partsHtml}</div>
+  `;
+  controlsEl.appendChild(row);
+}
+
+CHANNELS.forEach(buildSingleRow);
+EYEBROW_CHANNELS.forEach(buildSingleRow);
+buildGroupRow(JAW_GROUP);
+TONGUE_CHANNELS.forEach(buildSingleRow);
+
+// ---- Web Serial plumbing -------------------------------------------------
+let port, writer, reader, keepReading = false;
+
+const connBtn = document.getElementById('connBtn');
+const statusEl = document.getElementById('status');
+const centerBtn = document.getElementById('centerBtn');
+const blinkBtn = document.getElementById('blinkBtn');
+const logEl = document.getElementById('log');
+
+function log(line){
+  logEl.textContent += "\n" + line;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+async function connect(){
+  if (!('serial' in navigator)){
+    log('ERROR: this browser has no Web Serial API. Use desktop Chrome or Edge.');
+    return;
+  }
+  try{
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+
+    const textEncoder = new TextEncoderStream();
+    textEncoder.readable.pipeTo(port.writable);
+    writer = textEncoder.writable.getWriter();
+
+    const textDecoder = new TextDecoderStream();
+    port.readable.pipeTo(textDecoder.writable);
+    reader = textDecoder.readable.getReader();
+    keepReading = true;
+    readLoop();
+
+    setConnectedUI(true);
+    log('connected.');
+  }catch(err){
+    log('connection failed: ' + err.message);
+  }
+}
+
+async function readLoop(){
+  let buf = '';
+  try{
+    while(keepReading){
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value){
+        buf += value;
+        let idx;
+        while((idx = buf.indexOf('\n')) >= 0){
+          const line = buf.slice(0, idx).trim();
+          buf = buf.slice(idx + 1);
+          if (line) log('< ' + line);
+        }
+      }
+    }
+  }catch(e){
+    log('read error: ' + e.message);
+  }
+}
+
+async function disconnect(){
+  keepReading = false;
+  try{ await reader?.cancel(); }catch(e){}
+  try{ writer?.close(); }catch(e){}
+  try{ await port?.close(); }catch(e){}
+  setConnectedUI(false);
+  log('disconnected.');
+}
+
+function setConnectedUI(live){
+  connBtn.textContent = live ? 'Disconnect' : 'Connect Arduino';
+  connBtn.classList.toggle('live', live);
+  statusEl.textContent = live ? 'connected' : 'not connected';
+  statusEl.classList.toggle('live', live);
+  // Calibration (min/default/max/blink/jaw invert) and the sliders stay
+  // editable at all times, connected or not - dragging a slider or editing
+  // a number field while disconnected just doesn't send anything (sendLine
+  // silently no-ops with no serial writer). Only the two action buttons
+  // that exist purely to send a live command are gated on being connected.
+  centerBtn.disabled = !live;
+  blinkBtn.disabled = !live;
+}
+
+connBtn.addEventListener('click', () => {
+  if (connBtn.classList.contains('live')) disconnect();
+  else connect();
+});
+
+async function sendLine(str){
+  if (!writer) return;
+  try{
+    await writer.write(str + '\n');
+    log('> ' + str);
+  }catch(e){
+    log('write error: ' + e.message);
+  }
+}
+
+// Eye LEDs - not a servo. Sent as channel 99 over the exact same
+// "channel,angle" wire format as everything else (1 = on, 0 = off), which
+// is what lets the recorder above capture LED on/off automatically along
+// with everything else, with no special-casing needed there.
+const LED_CHANNEL = 99;
+let eyeLedsOn = false;
+const eyeLedBtn = document.getElementById('eyeLedBtn');
+
+function setEyeLeds(on){
+  eyeLedsOn = on;
+  eyeLedBtn.textContent = 'Eyes: ' + (on ? 'ON' : 'OFF');
+  eyeLedBtn.classList.toggle('live', on);
+  sendAngle(LED_CHANNEL, on ? 1 : 0);
+}
+eyeLedBtn.addEventListener('click', () => setEyeLeds(!eyeLedsOn));
+
+async function sendAngle(channel, angle){
+  recordEvent([[channel, angle]]); // capture for the recorder, before any invert flip
+  // If this channel's row has "Invert" checked (mirrored servo), flip the
+  // angle around that channel's own min/max before it goes out over
+  // serial. The slider, preview, and every other bit of code keep working
+  // with the un-flipped, "intended meaning" angle - only the byte that
+  // actually reaches this one physical servo is mirrored. (Jaw channels
+  // 8/9 aren't affected here - they already have their own left/right
+  // invert handled separately in the jaw group's wiring.)
+  const row = getRow(channel);
+  const invertIn = row ? row.querySelector('.invert-in') : null;
+  if (invertIn && invertIn.checked){
+    const slider = row.querySelector('input[type=range]');
+    const min = Number(slider.min), max = Number(slider.max);
+    angle = Math.round(min + max - angle);
+  }
+  await sendLine(channel + ',' + angle);
+}
+
+// Sends several channels' commands as ONE write instead of one write per
+// channel. Awaiting a separate writer.write() per channel (as the old
+// blink code did) adds a small but very visible round-trip between each
+// servo, so eyelids that should snap shut together end up closing one
+// after another. Bundling them into a single write means the Arduino
+// receives all the lines back-to-back and acts on them within the same
+// loop() pass, which is what actually makes them move together.
+async function sendAnglesBatch(pairs){ // pairs: [[channel, angle], ...]
+  if (pairs.length === 0) return;
+  recordEvent(pairs); // capture for the recorder, before any invert flip - even if not connected
+  if (!writer) return;
+  const lines = pairs.map(([channel, angle]) => {
+    const row = getRow(channel);
+    const invertIn = row ? row.querySelector('.invert-in') : null;
+    if (invertIn && invertIn.checked){
+      const slider = row.querySelector('input[type=range]');
+      const min = Number(slider.min), max = Number(slider.max);
+      angle = Math.round(min + max - angle);
+    }
+    return channel + ',' + angle;
+  });
+  try{
+    await writer.write(lines.join('\n') + '\n');
+    lines.forEach(l => log('> ' + l));
+  }catch(e){
+    log('write error: ' + e.message);
+  }
+}
+
+// Updates several sliders/previews at once and sends them as one batch -
+// used by both the Blink button and the gamepad's blink trigger so all
+// four eyelid channels move together instead of one at a time.
+async function batchDriveChannels(angleMap){
+  const pairs = [];
+  Object.entries(angleMap).forEach(([chStr, angle]) => {
+    const ch = Number(chStr);
+    const row = getRow(ch);
+    if (!row) return;
+    const slider = row.querySelector('input[type=range]');
+    const clamped = Math.max(Number(slider.min), Math.min(Number(slider.max), Math.round(angle)));
+    if (Number(slider.value) !== clamped){
+      slider.value = clamped;
+      row.querySelector('.val').textContent = clamped + '\u00b0';
+      updatePreview(ch, clamped);
+    }
+    pairs.push([ch, clamped]);
+  });
+  await sendAnglesBatch(pairs);
+}
+
+// ---- Recording & playback -------------------------------------------------
+// Hooks into sendAngle/sendAnglesBatch above, so anything that ever moves a
+// servo - manual slider drags, gamepad input, Blink, Reset-to-default, the
+// jaw - is captured automatically with correct timing and correct grouping
+// (things sent together in one batch replay together in one batch too).
+// Recordings persist in this browser via localStorage, and can hold as
+// many named recordings as you like.
+const REC_STORAGE_KEY = 'animatronic_recordings_v1';
+let isRecording = false;
+let isPlaying = false;
+let recordingStartTs = 0;
+let currentRecordingEvents = [];
+let activePlaybackTimeouts = [];
+
+function loadRecordings(){
+  try{
+    const raw = localStorage.getItem(REC_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  }catch(e){ return []; }
+}
+function saveRecordings(){
+  try{ localStorage.setItem(REC_STORAGE_KEY, JSON.stringify(recordings)); }
+  catch(e){ log('could not save recordings locally: ' + e.message); }
+}
+let recordings = loadRecordings();
+
+function recordEvent(pairs){
+  if (!isRecording || !pairs || pairs.length === 0) return;
+  const t = Math.round(performance.now() - recordingStartTs);
+  currentRecordingEvents.push({ t, pairs: pairs.map(([ch, a]) => [Number(ch), Number(a)]) });
+}
+
+function formatDuration(ms){
+  const s = Math.round(ms / 1000);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m + ':' + String(r).padStart(2, '0');
+}
+
+const recordBtn = document.getElementById('recordBtn');
+const recTimer = document.getElementById('recTimer');
+const recListEl = document.getElementById('recList');
+let recTimerInterval = null;
+
+recordBtn.addEventListener('click', () => {
+  if (isPlaying){
+    log('stop playback before starting a new recording.');
+    return;
+  }
+  if (!isRecording){
+    isRecording = true;
+    recordingStartTs = performance.now();
+    currentRecordingEvents = [];
+    recordBtn.textContent = '\u25A0 Stop Recording';
+    recordBtn.classList.add('live');
+    recTimer.style.display = 'inline';
+    recTimer.textContent = '0:00';
+    recTimerInterval = setInterval(() => {
+      recTimer.textContent = formatDuration(performance.now() - recordingStartTs);
+    }, 250);
+    log('recording started.');
+  } else {
+    isRecording = false;
+    clearInterval(recTimerInterval);
+    recTimer.style.display = 'none';
+    recordBtn.textContent = '\u25CF Record';
+    recordBtn.classList.remove('live');
+
+    const durationMs = Math.round(performance.now() - recordingStartTs);
+    if (currentRecordingEvents.length === 0){
+      log('nothing moved during that recording - not saved.');
+      return;
+    }
+    const rec = {
+      id: 'rec_' + Date.now(),
+      name: 'Recording ' + (recordings.length + 1),
+      createdAt: Date.now(),
+      durationMs,
+      events: currentRecordingEvents,
+    };
+    recordings.push(rec);
+    saveRecordings();
+    renderRecordings();
+    log('saved "' + rec.name + '" (' + formatDuration(durationMs) + ', ' + rec.events.length + ' events).');
+  }
+});
+
+function renderRecordings(){
+  if (recordings.length === 0){
+    recListEl.innerHTML = '<p class="stage-label" style="margin:14px 0 0;">no recordings yet - hit Record, do some movements, then Record again to stop and save</p>';
+    return;
+  }
+  recListEl.innerHTML = '';
+  recordings.forEach(rec => {
+    const row = document.createElement('div');
+    row.className = 'rec-row';
+    row.dataset.id = rec.id;
+    row.innerHTML = `
+      <input type="text" class="rec-name" value="${rec.name.replace(/"/g, '&quot;')}">
+      <span class="rec-meta">${formatDuration(rec.durationMs)} &middot; ${rec.events.length} events</span>
+      <button class="rec-play-btn">Play</button>
+      <button class="rec-del-btn">Delete</button>
+    `;
+    recListEl.appendChild(row);
+
+    const nameIn = row.querySelector('.rec-name');
+    nameIn.addEventListener('change', () => {
+      rec.name = nameIn.value.trim() || rec.name;
+      nameIn.value = rec.name;
+      saveRecordings();
+    });
+
+    const playBtn = row.querySelector('.rec-play-btn');
+    playBtn.addEventListener('click', () => {
+      if (playBtn.classList.contains('playing')){
+        stopPlayback();
+        return;
+      }
+      if (isPlaying){
+        log('another recording is already playing - stop it first.');
+        return;
+      }
+      if (isRecording){
+        log('stop recording before playing a recording back.');
+        return;
+      }
+      playRecording(rec, playBtn);
+    });
+
+    row.querySelector('.rec-del-btn').addEventListener('click', () => {
+      if (isPlaying) stopPlayback();
+      recordings = recordings.filter(r => r.id !== rec.id);
+      saveRecordings();
+      renderRecordings();
+    });
+  });
+}
+
+function playRecording(rec, playBtn){
+  isPlaying = true;
+  playBtn.textContent = 'Stop';
+  playBtn.classList.add('playing');
+
+  activePlaybackTimeouts = rec.events.map(ev => setTimeout(() => {
+    // Best-effort on-screen feedback: jaw sub-channels (8/9) have no row
+    // of their own, so they just send without a matching slider to move.
+    ev.pairs.forEach(([ch, angle]) => {
+      const row = getRow(ch);
+      if (!row) return;
+      const slider = row.querySelector('input[type=range]');
+      const clamped = Math.max(Number(slider.min), Math.min(Number(slider.max), Math.round(angle)));
+      slider.value = clamped;
+      row.querySelector('.val').textContent = clamped + '\u00b0';
+      updatePreview(ch, clamped);
+    });
+    sendAnglesBatch(ev.pairs);
+  }, ev.t));
+
+  const endId = setTimeout(() => {
+    isPlaying = false;
+    playBtn.textContent = 'Play';
+    playBtn.classList.remove('playing');
+    activePlaybackTimeouts = [];
+  }, rec.durationMs + 80);
+  activePlaybackTimeouts.push(endId);
+}
+
+function stopPlayback(){
+  activePlaybackTimeouts.forEach(id => clearTimeout(id));
+  activePlaybackTimeouts = [];
+  isPlaying = false;
+  document.querySelectorAll('.rec-play-btn.playing').forEach(btn => {
+    btn.textContent = 'Play';
+    btn.classList.remove('playing');
+  });
+}
+
+document.getElementById('recExportBtn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(recordings, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'animatronic_recordings.json';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('recImportBtn').addEventListener('click', () => {
+  document.getElementById('recImportFile').click();
+});
+document.getElementById('recImportFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try{
+    const text = await file.text();
+    const imported = JSON.parse(text);
+    if (!Array.isArray(imported)) throw new Error('not a recordings file');
+    imported.forEach(r => { r.id = 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); });
+    recordings = recordings.concat(imported);
+    saveRecordings();
+    renderRecordings();
+    log('imported ' + imported.length + ' recording(s).');
+  }catch(err){
+    log('import failed: ' + err.message);
+  }
+  e.target.value = '';
+});
+
+renderRecordings();
+
+// ---- Row wiring: slider + calibration fields -------------------------
+function getRow(ch){ return document.querySelector(`.row[data-ch="${ch}"]`); }
+
+function clamp180(v, fallback){
+  v = Number(v);
+  if (Number.isNaN(v)) return fallback;
+  return Math.min(180, Math.max(0, Math.round(v)));
+}
+
+// Map a master value (within masterMin..masterMax) onto a physical
+// channel's own min..max range, flipping direction if that channel is
+// marked inverted.
+function mapMasterToChannel(masterVal, masterMin, masterMax, chMin, chMax, invert){
+  const span = masterMax - masterMin;
+  const t = span === 0 ? 0 : (masterVal - masterMin) / span;
+  const angle = invert ? (chMax - t * (chMax - chMin)) : (chMin + t * (chMax - chMin));
+  return Math.round(Math.min(chMax, Math.max(chMin, angle)));
+}
+
+// ---- Jaw group wiring ---------------------------------------------------
+const jawRow = document.querySelector('.row[data-group="jaw"]');
+{
+  const slider = jawRow.querySelector('input[type=range]');
+  const valEl = jawRow.querySelector('.val');
+  const minIn = jawRow.querySelector('.min-in');
+  const defIn = jawRow.querySelector('.def-in');
+  const maxIn = jawRow.querySelector('.max-in');
+  const setDefBtn = jawRow.querySelector('.set-def-btn');
+  const subParts = [...jawRow.querySelectorAll('.sub-part')];
+
+  function partFields(part){
+    return {
+      ch: Number(part.dataset.ch),
+      minIn: part.querySelector('.p-min'),
+      maxIn: part.querySelector('.p-max'),
+      invertIn: part.querySelector('.p-invert'),
+      outEl: part.querySelector('.sub-out'),
+    };
+  }
+
+  function refreshOutputs(){
+    const masterVal = Number(slider.value);
+    const masterMin = Number(slider.min);
+    const masterMax = Number(slider.max);
+    subParts.forEach(part => {
+      const f = partFields(part);
+      const chMin = clamp180(f.minIn.value, 0);
+      const chMax = clamp180(f.maxIn.value, 180);
+      const angle = mapMasterToChannel(masterVal, masterMin, masterMax, chMin, chMax, f.invertIn.checked);
+      f.outEl.textContent = angle + '\u00b0';
+    });
+  }
+
+  function applyMasterRange(){
+    let min = clamp180(minIn.value, 0);
+    let max = clamp180(maxIn.value, 180);
+    if (min > max) [min, max] = [max, min];
+    minIn.value = min; maxIn.value = max;
+
+    let def = clamp180(defIn.value, 90);
+    def = Math.min(Math.max(def, min), max);
+    defIn.value = def;
+
+    slider.min = min;
+    slider.max = max;
+    if (Number(slider.value) < min) slider.value = min;
+    if (Number(slider.value) > max) slider.value = max;
+    valEl.textContent = slider.value + '\u00b0';
+    refreshOutputs();
+    updateJawPreview(Number(slider.value), min, max);
+  }
+
+  async function sendJaw(){
+    const masterVal = Number(slider.value);
+    const masterMin = Number(slider.min);
+    const masterMax = Number(slider.max);
+    const pairs = subParts.map(part => {
+      const f = partFields(part);
+      const chMin = clamp180(f.minIn.value, 0);
+      const chMax = clamp180(f.maxIn.value, 180);
+      const angle = mapMasterToChannel(masterVal, masterMin, masterMax, chMin, chMax, f.invertIn.checked);
+      return [f.ch, angle];
+    });
+    await sendAnglesBatch(pairs); // one write for both jaw servos, so they move together
+  }
+
+  slider.addEventListener('input', () => {
+    valEl.textContent = slider.value + '\u00b0';
+    refreshOutputs();
+    updateJawPreview(Number(slider.value), Number(slider.min), Number(slider.max));
+  });
+  slider.addEventListener('change', sendJaw);
+
+  [minIn, maxIn, defIn].forEach(inp => inp.addEventListener('change', applyMasterRange));
+  setDefBtn.addEventListener('click', () => {
+    defIn.value = slider.value;
+    applyMasterRange();
+  });
+
+  subParts.forEach(part => {
+    const f = partFields(part);
+    [f.minIn, f.maxIn].forEach(inp => inp.addEventListener('change', () => {
+      f.minIn.value = clamp180(f.minIn.value, 0);
+      f.maxIn.value = clamp180(f.maxIn.value, 180);
+      refreshOutputs();
+    }));
+    f.invertIn.addEventListener('change', refreshOutputs);
+  });
+
+  refreshOutputs();
+
+  // expose for reset/export/import
+  jawRow._getState = () => ({
+    min: Number(minIn.value), def: Number(defIn.value), max: Number(maxIn.value),
+    parts: subParts.map(part => {
+      const f = partFields(part);
+      return { ch: f.ch, min: Number(f.minIn.value), max: Number(f.maxIn.value), invert: f.invertIn.checked };
+    }),
+  });
+  jawRow._setState = (state) => {
+    minIn.value = state.min; defIn.value = state.def; maxIn.value = state.max;
+    (state.parts || []).forEach(p => {
+      const part = subParts.find(sp => Number(sp.dataset.ch) === p.ch);
+      if (!part) return;
+      part.querySelector('.p-min').value = p.min;
+      part.querySelector('.p-max').value = p.max;
+      part.querySelector('.p-invert').checked = !!p.invert;
+    });
+    applyMasterRange();
+  };
+  jawRow._resetToDefault = async () => {
+    const def = Number(defIn.value);
+    slider.value = def;
+    valEl.textContent = def + '\u00b0';
+    refreshOutputs();
+    updateJawPreview(def, Number(slider.min), Number(slider.max));
+    await sendJaw();
+  };
+  // Drives the master slider to an absolute angle (already clamped by the
+  // caller to slider.min..slider.max) without awaiting the serial send -
+  // used by the realtime gamepad loop, which cannot await per frame.
+  jawRow._driveMaster = (angle) => {
+    const min = Number(slider.min), max = Number(slider.max);
+    angle = Math.max(min, Math.min(max, Math.round(angle)));
+    if (Number(slider.value) === angle) return; // no change - skip the send entirely
+    slider.value = angle;
+    valEl.textContent = angle + '\u00b0';
+    refreshOutputs();
+    updateJawPreview(angle, min, max);
+    return sendJaw(); // fire-and-forget promise; caller may ignore it
+  };
+  jawRow._range = () => ({ min: Number(slider.min), max: Number(slider.max), def: Number(defIn.value) });
+}
+
+document.querySelectorAll('.row:not(.group-row)').forEach(row => {
+  const ch = Number(row.dataset.ch);
+  const slider = row.querySelector('input[type=range]');
+  const valEl = row.querySelector('.val');
+  const minIn = row.querySelector('.min-in');
+  const defIn = row.querySelector('.def-in');
+  const maxIn = row.querySelector('.max-in');
+  const setDefBtn = row.querySelector('.set-def-btn');
+
+  slider.addEventListener('input', () => {
+    valEl.textContent = slider.value + '\u00b0';
+    updatePreview(ch, Number(slider.value));
+  });
+  slider.addEventListener('change', () => {
+    sendAngle(ch, Number(slider.value));
+  });
+
+  function clamp180(v, fallback){
+    v = Number(v);
+    if (Number.isNaN(v)) return fallback;
+    return Math.min(180, Math.max(0, Math.round(v)));
+  }
+
+  function applyRange(){
+    let min = clamp180(minIn.value, 0);
+    let max = clamp180(maxIn.value, 180);
+    if (min > max) [min, max] = [max, min];
+    minIn.value = min; maxIn.value = max;
+
+    let def = clamp180(defIn.value, 90);
+    def = Math.min(Math.max(def, min), max);
+    defIn.value = def;
+
+    slider.min = min;
+    slider.max = max;
+    if (Number(slider.value) < min) slider.value = min;
+    if (Number(slider.value) > max) slider.value = max;
+    valEl.textContent = slider.value + '\u00b0';
+    updatePreview(ch, Number(slider.value));
+  }
+
+  [minIn, maxIn, defIn].forEach(inp => inp.addEventListener('change', applyRange));
+
+  setDefBtn.addEventListener('click', () => {
+    defIn.value = slider.value;
+    applyRange();
+  });
+});
+
+centerBtn.addEventListener('click', async () => {
+  for (const row of document.querySelectorAll('.row:not(.group-row)')){
+    const ch = Number(row.dataset.ch);
+    const def = Number(row.querySelector('.def-in').value);
+    const slider = row.querySelector('input[type=range]');
+    slider.value = def;
+    row.querySelector('.val').textContent = def + '\u00b0';
+    updatePreview(ch, def);
+    await sendAngle(ch, def);
+  }
+  await jawRow._resetToDefault();
+});
+
+function getBlinkAngle(ch){
+  const row = getRow(ch);
+  const blinkIn = row?.querySelector('.blink-in');
+  if (blinkIn) return clamp180(blinkIn.value, 90);
+  return 90; // channel has no configured blink angle
+}
+
+async function doBlink(){
+  const rows = [...document.querySelectorAll('.row')];
+  const getSlider = ch => rows.find(r => Number(r.dataset.ch) === ch).querySelector('input[type=range]');
+
+  const restore = {};
+  [2,3,4,5].forEach(ch => restore[ch] = Number(getSlider(ch).value));
+
+  await batchDriveChannels({
+    2: getBlinkAngle(2), 3: getBlinkAngle(3),
+    4: getBlinkAngle(4), 5: getBlinkAngle(5),
+  });
+  await new Promise(r => setTimeout(r, 160));
+  await batchDriveChannels(restore);
+}
+
+blinkBtn.addEventListener('click', doBlink);
+
+// ---- Export / import calibration -----------------------------------------
+document.getElementById('exportBtn').addEventListener('click', () => {
+  const singles = [...document.querySelectorAll('.row:not(.group-row)')].map(row => {
+    const blinkIn = row.querySelector('.blink-in');
+    const invertIn = row.querySelector('.invert-in');
+    return {
+      ch: Number(row.dataset.ch),
+      min: Number(row.querySelector('.min-in').value),
+      def: Number(row.querySelector('.def-in').value),
+      max: Number(row.querySelector('.max-in').value),
+      blink: blinkIn ? Number(blinkIn.value) : undefined,
+      invert: invertIn ? invertIn.checked : undefined,
+    };
+  });
+  const data = {
+    singles,
+    jaw: jawRow._getState(),
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'servo_calibration.json';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+document.getElementById('importBtn').addEventListener('click', () => {
+  document.getElementById('importFile').click();
+});
+document.getElementById('importFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try{
+    const text = await file.text();
+    const data = JSON.parse(text);
+
+    // Backwards-compatible with the older flat-array export format.
+    const singles = Array.isArray(data) ? data : (data.singles || []);
+    singles.forEach(entry => {
+      const row = getRow(entry.ch);
+      if (!row) return;
+      row.querySelector('.min-in').value = entry.min;
+      row.querySelector('.def-in').value = entry.def;
+      row.querySelector('.max-in').value = entry.max;
+      row.querySelector('.max-in').dispatchEvent(new Event('change'));
+      const blinkIn = row.querySelector('.blink-in');
+      if (blinkIn && entry.blink !== undefined) blinkIn.value = entry.blink;
+      const invertIn = row.querySelector('.invert-in');
+      if (invertIn && entry.invert !== undefined) invertIn.checked = entry.invert;
+    });
+
+    if (!Array.isArray(data) && data.jaw){
+      jawRow._setState(data.jaw);
+    }
+
+    log('calibration imported.');
+  }catch(err){
+    log('import failed: ' + err.message);
+  }
+  e.target.value = '';
+});
+
+// ---- Face preview (approximate visual feedback) ---------------------------
+
+// Jaw: moves the lower jaw plate down as the master slider opens the jaw.
+function updateJawPreview(masterVal, masterMin, masterMax){
+  const span = masterMax - masterMin;
+  const t = span === 0 ? 0 : (masterVal - masterMin) / span; // 0..1
+  document.getElementById('jawLower').setAttribute('transform', `translate(0, ${t * 16})`);
+}
+
+// Tongue: extension pushes it further out of the mouth, up/down and
+// left/right nudge it within the mouth opening. All three combine, since
+// they're independent servos on the same tongue mechanism.
+const tongueState = { ext: 0, ud: 0, lr: 0 }; // each 0..1 or -1..1 as noted
+function updateTonguePreview(){
+  const x = 150 + tongueState.lr * 22;          // -1..1
+  const y = 172 + tongueState.ext * 10 + tongueState.ud * 6; // ext 0..1, ud -1..1
+  const tongue = document.getElementById('tongue');
+  tongue.setAttribute('cx', x);
+  tongue.setAttribute('cy', y);
+}
+
+function updatePreview(ch, angle){
+  const t = (angle - 90) / 90; // -1..1, relative to servo center
+  if (ch === 0){
+    document.getElementById('eyeGroup').setAttribute('transform', `translate(0, ${t * -14})`);
+  }
+  if (ch === 1){
+    const cur = document.getElementById('eyeGroup').getAttribute('transform') || '';
+    const yMatch = /translate\(0, ([-\d.]+)\)/.exec(cur);
+    const y = yMatch ? Number(yMatch[1]) : 0;
+    document.getElementById('eyeGroup').setAttribute('transform', `translate(${t * 14}, ${y})`);
+  }
+  if (ch === 2){
+    const h = 30 * Math.max(0, 1 - angle/180 * 1.6);
+    document.getElementById('lidLBot').setAttribute('y', 90 + (30 - Math.max(2,h)));
+    document.getElementById('lidLBot').setAttribute('height', Math.max(2,h) + 30);
+  }
+  if (ch === 3){
+    const h = 30 * (angle/180 * 1.6);
+    document.getElementById('lidLTop').setAttribute('height', Math.min(30, Math.max(2,h)));
+  }
+  if (ch === 4){
+    const h = 30 * Math.max(0, 1 - angle/180 * 1.6);
+    document.getElementById('lidRBot').setAttribute('y', 90 + (30 - Math.max(2,h)));
+    document.getElementById('lidRBot').setAttribute('height', Math.max(2,h) + 30);
+  }
+  if (ch === 5){
+    const h = 30 * (angle/180 * 1.6);
+    document.getElementById('lidRTop').setAttribute('height', Math.min(30, Math.max(2,h)));
+  }
+  if (ch === 6){ // left eyebrow, -1..1
+    document.getElementById('browL').setAttribute('transform', `translate(0, ${t * -10})`);
+  }
+  if (ch === 7){ // right eyebrow, -1..1
+    document.getElementById('browR').setAttribute('transform', `translate(0, ${t * -10})`);
+  }
+  if (ch === 10){ // tongue extension, 0..1
+    tongueState.ext = angle / 180;
+    updateTonguePreview();
+  }
+  if (ch === 11){ // tongue up/down, -1..1
+    tongueState.ud = t;
+    updateTonguePreview();
+  }
+  if (ch === 12){ // tongue left/right, -1..1
+    tongueState.lr = t;
+    updateTonguePreview();
+  }
+}
+
+// ---- Gamepad (Xbox 360 layout) ---------------------------------------------
+// Works with any controller Chrome exposes with the "standard" Gamepad API
+// mapping, which is what a PS3 pad registered as an Xbox 360 controller on
+// Windows (e.g. via a tool like DS3/SCP or x360ce) will show up as.
+//
+// Default layout - change the indices below if you'd rather map it differently:
+//   Left stick    -> Eyes (X = left/right, Y = up/down)
+//   Right stick   -> Tongue (X = left/right, Y = up/down)
+//   Left trigger  -> Tongue extension (analog, 0 = fully in, 1 = fully out)
+//   D-pad Up      -> Jaw open a little more (hold to keep opening)
+//   D-pad Down    -> Jaw close a little more (hold to keep closing)
+//   D-pad Left    -> Toggle the eye LEDs on/off
+//   Left bumper   -> Left eyebrow raise (held = raised, released = default)
+//   Right bumper  -> Right eyebrow raise (held = raised, released = default)
+//   A / Cross     -> Blink, hold to close, release to reopen to where the
+//                    eyelids were before you pressed it. Uses each eyelid's
+//                    "Blink angle" field above, not a hardcoded value.
+//   Start         -> Reset everything to its configured default (same as
+//                    the "Reset all to default" button)
+//
+// Every axis and trigger is scaled against that channel's own calibrated
+// Min/Default/Max from the panel above, so a stick pushed fully to one
+// side always lands exactly on that channel's Max (or Min on the other
+// side), whatever range you've calibrated it to - never past it. The D-pad
+// jaw control is clamped the same way - it just can't nudge past Min/Max.
+const GAMEPAD_MAP = {
+  axisEyesX: 0, axisEyesY: 1,
+  axisTongueX: 2, axisTongueY: 3,
+  buttonTongueExt: 6,   // left trigger, analog
+  buttonJawOpen: 12,    // D-pad Up
+  buttonJawClose: 13,   // D-pad Down
+  buttonEyeLedToggle: 14, // D-pad Left
+  buttonLeftBrow: 4,    // left bumper
+  buttonRightBrow: 5,   // right bumper
+  buttonBlink: 0,       // A / Cross
+  buttonReset: 9,       // Start
+  invertEyesY: true,    // stick up -> eyes look up; flip if it looks backwards
+  invertTongueY: true,
+  deadzone: 0.12,
+  jawStepDegPerSec: 120, // how fast holding D-pad Up/Down moves the jaw
+};
+
+let gamepadIndex = null;
+const gpStatusEl = document.getElementById('gpStatus');
+
+window.addEventListener('gamepadconnected', (e) => {
+  gamepadIndex = e.gamepad.index;
+  gpStatusEl.textContent = 'gamepad: ' + e.gamepad.id;
+  gpStatusEl.classList.add('live');
+  log('gamepad connected: ' + e.gamepad.id);
+});
+window.addEventListener('gamepaddisconnected', (e) => {
+  if (gamepadIndex === e.gamepad.index){
+    gamepadIndex = null;
+    gpStatusEl.textContent = 'gamepad: none detected';
+    gpStatusEl.classList.remove('live');
+    log('gamepad disconnected.');
+  }
+});
+
+function applyDeadzone(v){ return Math.abs(v) < GAMEPAD_MAP.deadzone ? 0 : v; }
+
+// Maps a stick axis (-1..1) onto a channel's own min/default/max, scaling
+// each side of center independently so an asymmetric calibration (default
+// not exactly halfway between min and max) still reaches exactly min/max
+// at full deflection.
+function axisToAngle(axisVal, min, def, max, invert){
+  if (invert) axisVal = -axisVal;
+  axisVal = Math.max(-1, Math.min(1, axisVal));
+  return Math.round(axisVal >= 0 ? (def + axisVal * (max - def)) : (def + axisVal * (def - min)));
+}
+
+// Maps an analog trigger (0..1) onto a channel's own min/max.
+function triggerToAngle(t, min, max){
+  t = Math.max(0, Math.min(1, t));
+  return Math.round(min + t * (max - min));
+}
+
+function getCalib(ch){
+  const row = getRow(ch);
+  if (!row) return null;
+  return {
+    min: Number(row.querySelector('.min-in').value),
+    def: Number(row.querySelector('.def-in').value),
+    max: Number(row.querySelector('.max-in').value),
+  };
+}
+
+// Pushes a single channel's slider/preview update, throttled so an
+// unchanged reading doesn't re-queue the same command every frame. Rather
+// than writing to serial immediately, it queues the send - pollGamepad
+// flushes every channel queued during one poll tick as a single combined
+// write at the end, so e.g. both eyebrows (or eyes + tongue + an eyebrow,
+// however many you're moving at once) go out together instead of as
+// several separate writes.
+const lastSentAngle = {};
+let pendingGamepadSends = [];
+function driveChannel(ch, angle){
+  const row = getRow(ch);
+  if (!row) return;
+  const slider = row.querySelector('input[type=range]');
+  angle = Math.max(Number(slider.min), Math.min(Number(slider.max), Math.round(angle)));
+  if (Number(slider.value) !== angle){
+    slider.value = angle;
+    row.querySelector('.val').textContent = angle + '\u00b0';
+    updatePreview(ch, angle);
+  }
+  if (lastSentAngle[ch] === undefined || Math.abs(lastSentAngle[ch] - angle) >= 1){
+    lastSentAngle[ch] = angle;
+    pendingGamepadSends.push([ch, angle]);
+  }
+}
+
+let lastPollTime = 0;
+const POLL_INTERVAL_MS = 40; // ~25 Hz - comfortably inside 115200 baud for 13 channels
+const prevPressed = {};
+let preBlinkValues = null;
+
+// ---- Diagnostics: shows raw axis/button indices and values so you can
+// figure out exactly how your controller (or its Xbox-360 wrapper driver)
+// reports a given stick or trigger, then update GAMEPAD_MAP to match.
+let gpDebugOn = false;
+let lastDebugRender = 0;
+const gpDebugBtn = document.getElementById('gpDebugBtn');
+const gpDebugPanel = document.getElementById('gpDebugPanel');
+gpDebugBtn.addEventListener('click', () => {
+  gpDebugOn = !gpDebugOn;
+  gpDebugBtn.textContent = gpDebugOn ? 'Stop debug' : 'Debug gamepad';
+  gpDebugPanel.style.display = gpDebugOn ? 'block' : 'none';
+  if (!gpDebugOn) gpDebugPanel.textContent = 'press buttons/sticks on the controller - live readings appear here';
+});
+
+function renderGamepadDebug(gp){
+  const axesLine = gp.axes.map((v, i) => `ax${i}:${v.toFixed(2)}`).join('  ');
+  const btnsLine = gp.buttons.map((b, i) => {
+    const v = b.value !== undefined ? b.value : (b.pressed ? 1 : 0);
+    return v > 0.04 ? `btn${i}:${v.toFixed(2)}${b.pressed ? '*' : ''}` : null;
+  }).filter(Boolean).join('  ') || '(no buttons pressed)';
+  gpDebugPanel.textContent = axesLine + '\n' + btnsLine;
+}
+
+function pollGamepad(ts){
+  requestAnimationFrame(pollGamepad);
+  if (gamepadIndex === null) return;
+  if (ts - lastPollTime < POLL_INTERVAL_MS) return;
+  lastPollTime = ts;
+
+  const gp = navigator.getGamepads()[gamepadIndex];
+  if (!gp) return;
+  if (gpDebugOn) renderGamepadDebug(gp);
+  const btn = (i) => (gp.buttons[i] ? gp.buttons[i] : { pressed: false, value: 0 });
+  const axis = (i) => (gp.axes[i] !== undefined ? gp.axes[i] : 0);
+  // Some Xbox-wrapper drivers report a trigger's analog value climbing
+  // without ever flipping its `.pressed` boolean - treat "value past
+  // halfway" as pressed too, so digital-style handling still works.
+  const isPressed = (i) => { const b = btn(i); return b.pressed || b.value > 0.5; };
+
+  // Eyes - left stick
+  { const c = getCalib(0); if (c) driveChannel(0, axisToAngle(applyDeadzone(axis(GAMEPAD_MAP.axisEyesY)), c.min, c.def, c.max, GAMEPAD_MAP.invertEyesY)); }
+  { const c = getCalib(1); if (c) driveChannel(1, axisToAngle(applyDeadzone(axis(GAMEPAD_MAP.axisEyesX)), c.min, c.def, c.max, false)); }
+
+  // Tongue up/down + left/right - right stick
+  { const c = getCalib(11); if (c) driveChannel(11, axisToAngle(applyDeadzone(axis(GAMEPAD_MAP.axisTongueY)), c.min, c.def, c.max, GAMEPAD_MAP.invertTongueY)); }
+  { const c = getCalib(12); if (c) driveChannel(12, axisToAngle(applyDeadzone(axis(GAMEPAD_MAP.axisTongueX)), c.min, c.def, c.max, false)); }
+
+  // Tongue extension - left trigger. Uses the raw analog value when the
+  // controller provides one (dynamic), which also degrades gracefully to
+  // an on/off snap if the driver only ever reports 0 or 1.
+  { const c = getCalib(10); if (c) driveChannel(10, triggerToAngle(btn(GAMEPAD_MAP.buttonTongueExt).value, c.min, c.max)); }
+
+  // Jaw - D-pad Up/Down, hold-to-nudge: holding Up keeps opening the jaw,
+  // holding Down keeps closing it, released just leaves it wherever it
+  // was (unlike the eyebrows/blink, this one doesn't spring back).
+  {
+    const jawSlider = jawRow.querySelector('input[type=range]');
+    const cur = Number(jawSlider.value);
+    const step = GAMEPAD_MAP.jawStepDegPerSec * (POLL_INTERVAL_MS / 1000);
+    if (isPressed(GAMEPAD_MAP.buttonJawOpen)) jawRow._driveMaster(cur + step);
+    else if (isPressed(GAMEPAD_MAP.buttonJawClose)) jawRow._driveMaster(cur - step);
+  }
+
+  // Eyebrows - bumpers, momentary raise while held, back to default on release
+  { const c = getCalib(6); if (c) driveChannel(6, isPressed(GAMEPAD_MAP.buttonLeftBrow) ? c.max : c.def); }
+  { const c = getCalib(7); if (c) driveChannel(7, isPressed(GAMEPAD_MAP.buttonRightBrow) ? c.max : c.def); }
+
+  // Blink - hold to close (using each eyelid's configured Blink angle),
+  // release to return to wherever the eyelids were before you pressed it.
+  // Sent as a single batched write on each edge (press/release) rather
+  // than every frame, so all four eyelids move together instead of one
+  // at a time, and so holding the button doesn't repeat the same command.
+  {
+    const pressed = isPressed(GAMEPAD_MAP.buttonBlink);
+    const wasPressed = !!prevPressed.blink;
+    if (pressed && !wasPressed){
+      preBlinkValues = {};
+      [2,3,4,5].forEach(ch => {
+        preBlinkValues[ch] = Number(getRow(ch).querySelector('input[type=range]').value);
+      });
+      batchDriveChannels({
+        2: getBlinkAngle(2), 3: getBlinkAngle(3),
+        4: getBlinkAngle(4), 5: getBlinkAngle(5),
+      });
+    } else if (!pressed && wasPressed && preBlinkValues){
+      batchDriveChannels(preBlinkValues);
+      preBlinkValues = null;
+    }
+    prevPressed.blink = pressed;
+  }
+
+  // Start - reset everything to its configured default (edge-triggered so
+  // holding it down doesn't repeat every frame)
+  {
+    const pressed = isPressed(GAMEPAD_MAP.buttonReset);
+    if (pressed && !prevPressed.reset) centerBtn.click();
+    prevPressed.reset = pressed;
+  }
+
+  // D-pad Left - toggle the eye LEDs (edge-triggered, like Start above)
+  {
+    const pressed = isPressed(GAMEPAD_MAP.buttonEyeLedToggle);
+    if (pressed && !prevPressed.eyeLed) setEyeLeds(!eyeLedsOn);
+    prevPressed.eyeLed = pressed;
+  }
+
+  // Flush everything driveChannel queued this tick (eyes/tongue/eyebrows)
+  // as one combined write, so any combo you press at the same time -
+  // both eyebrows, an eyebrow plus a stick, etc. - moves together instead
+  // of as several separate writes.
+  if (pendingGamepadSends.length){
+    sendAnglesBatch(pendingGamepadSends);
+    pendingGamepadSends = [];
+  }
+}
+requestAnimationFrame(pollGamepad);
+</script>
+</body>
+</html>
